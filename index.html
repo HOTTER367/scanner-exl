@@ -72,7 +72,7 @@ render();
 function setGrp(g,b){grp=g;document.querySelectorAll('.b-grp').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(recs.length){recs[recs.length-1].g=g;save();render()}}
 function setRh(r,b){rh=r;document.querySelectorAll('.b-rh').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(recs.length){recs[recs.length-1].rh=r;save();render()}}
 function addRec(raw){
-let c=raw.replace(/\D/g,'');if(paused||!c||codes.has(c))return;
+let c=raw.replace(/\D/g,'').slice(1);if(paused||!c||codes.has(c))return;
 codes.add(c);beep();
 if(!document.getElementById("lock").checked){grp="";rh="";document.querySelectorAll('.b-grp,.b-rh').forEach(x=>x.classList.remove('active'))}
 recs.push({i:recs.length+1,c,g:grp,rh:rh,v:""});save();render();
@@ -130,7 +130,6 @@ if(out.length>=6)return{code:out,bars:r.length};
 }
 }
 }
-
 for(let s=0;s<r.length-35;s+=2){
 let out="";
 for(let p=s;p+7<=r.length;p+=8){
