@@ -18,6 +18,8 @@ button{padding:11px;font-size:15px;border:none;border-radius:6px;font-weight:bol
 .b-grp,.b-rh,.e-grp,.e-rh{background:#e9ecef;border:2px solid #ccc;padding:11px 0}
 .b-grp.active,.e-grp.active{background:#d9534f;color:#fff;border-color:#b52b27}
 .b-rh.active,.e-rh.active{background:#0275d8;color:#fff;border-color:#01549b}
+.opts{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:6px auto;max-width:480px;font-size:14px}
+.opts label{cursor:pointer;display:flex;align-items:center;gap:4px}
 table{width:100%;max-width:480px;margin:8px auto;border-collapse:collapse;background:#fff;font-size:12px}
 th,td{border:1px solid #ddd;padding:6px 4px}
 th{background:#333;color:#fff}
@@ -51,12 +53,14 @@ tbody tr:active{background:#e2e6ea}
 <button class="b-rh" onclick="setRh('Rh+',this)">Rh+</button>
 <button class="b-rh" onclick="setRh('Rh-',this)">Rh-</button>
 </div>
-<label><input type="checkbox" id="lock"> Закрепить группу и резус</label><br>
+<div class="opts">
+<label><input type="checkbox" id="lock"> Закрепить группу и резус</label>
+<label><input type="checkbox" id="auto18" onchange="localStorage.setItem('plasma_auto18',this.checked?'1':'0')"> Авто-Excel (18 шт.)</label>
+</div>
 <button style="background:#28a745;color:#fff" onclick="exportXLS()">Скачать Excel</button>
 <button style="background:#6c757d;color:#fff" onclick="clr()">Очистить</button>
 <div class="hint">Нажмите на любую строку в таблице для редактирования</div>
 <table id="tbl"><thead><tr><th>№</th><th>Штрихкод</th><th>Группа</th><th>Резус</th><th>Дата донации</th><th>Объём</th></tr></thead><tbody></tbody></table>
-
 <div id="modal"><div class="mbox">
 <b id="mTitle" style="font-size:16px">Данные донации</b>
 <div id="mCode" style="font-size:14px;color:#007bff;font-weight:bold;margin-top:4px"></div>
@@ -93,11 +97,13 @@ tbody tr:active{background:#e2e6ea}
 <script>
 const KEY="plasma_scan_data";
 let recs=JSON.parse(localStorage.getItem(KEY)||"[]"),codes=new Set(recs.map(r=>r.c)),det=null,grp="",rh="",paused=false,actx=null,fCnt=0;
-let editIdx=-1,eGrp="",eRh="";
+let editIdx=-1,eGrp="",eRh="",isNew=false;
+document.getElementById("auto18").checked=localStorage.getItem("plasma_auto18")==="1";
 const err=m=>{let e=document.getElementById("err");e.style.display="block";e.innerText=m};
 const beep=()=>{try{if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")actx.resume();let o=actx.createOscillator();o.frequency.value=800;o.connect(actx.destination);o.start();o.stop(actx.currentTime+.1)}catch(e){}};
 const save=()=>localStorage.setItem(KEY,JSON.stringify(recs));
 const fmtD=d=>{if(!d)return"—";let p=d.split("-");return p.length===3?`${p[2]}.${p[1]}.${p[0]}`:d};
+const resetTbl=()=>{codes.clear();recs=[];localStorage.removeItem(KEY);render()};
 
 function render(){
 let tb=document.querySelector("#tbl tbody");tb.innerHTML="";
@@ -124,6 +130,7 @@ if(!document.getElementById("lock").checked){grp="";rh="";document.querySelector
 recs.push({i:recs.length+1,c,g:grp,rh:rh,d:"",v:""});save();render();
 
 editIdx=recs.length-1;
+isNew=true;
 paused=true;
 document.getElementById("mTitle").innerText="Новая запись №"+recs[editIdx].i;
 document.getElementById("mCode").style.display="block";
@@ -141,6 +148,7 @@ setTimeout(()=>inp.focus(),100);
 function openEdit(idx){
 let r=recs[idx];if(!r)return;
 editIdx=idx;
+isNew=false;
 paused=true;
 document.getElementById("mTitle").innerText="Редактирование №"+r.i;
 document.getElementById("mCode").style.display="none";
@@ -158,6 +166,7 @@ document.getElementById("vIn").value=r.v??r.w??"";
 document.getElementById("dIn").value=r.d||"";
 document.getElementById("modal").style.display="flex";
 }
+
 function saveV(){
 if(editIdx>=0&&recs[editIdx]){
 let r=recs[editIdx];
@@ -180,12 +189,22 @@ codes.delete(recs[editIdx].c);
 recs.splice(editIdx,1);
 recs.forEach((item,idx)=>item.i=idx+1);
 save();render();
+isNew=false;
 closeM();
 }
 }
 
-function closeM(){document.getElementById("modal").style.display="none";paused=false;editIdx=-1}
-
+function closeM(){
+let wasNew=isNew;
+document.getElementById("modal").style.display="none";
+paused=false;
+editIdx=-1;
+isNew=false;
+if(wasNew&&document.getElementById("auto18").checked&&recs.length>=18){
+exportXLS();
+resetTbl();
+}
+}
 const S128="212222222122222221121223121322131222122213122312132212221213221312231212112232122132122231113222123122123221223211221132221231213212223112312131311222321122321221312212322112322211212123212321232121111323131123131321112313132113132311211313231113231311112133112331132131113123113321133121313121211331231131213113213311213131311123311321331121312113312311332111314111221411431111111224111422121124121421141122141221112214112412122114122411142112142211241211221114413111241112134111111242121142121241114212124112124211411212421112421211212141214121412121111143111341131141114113114311411113411311113141114131311141411131211412211214211232";
 const M128={};for(let i=0;i<106;i++)M128[S128.substr(i*6,6)]=i;
 const CB={"0000011":"0","0000110":"1","0001001":"2","1100000":"3","0010010":"4","1000010":"5","0100001":"6","0100100":"7","0110000":"8","1001000":"9","0001100":"-","0011000":"$","1000101":":","1010001":"/","1010100":".","0010101":"+","0011010":"A","0101001":"B","0001011":"C","0001110":"D"};
@@ -313,10 +332,11 @@ tot=Math.round(tot*100)/100;
 let sum=`<tr><td colspan="5" style="font-weight:bold;text-align:right">Общий объём:</td><td style="font-weight:bold">${tot}</td></tr>`;
 let html=`<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table border="1"><tr><th>№</th><th>Штрихкод</th><th>Группа крови</th><th>Резус-фактор</th><th>Дата донации</th><th>Объём</th></tr>${rows}${sum}</table></body></html>`;
 let b=new Blob([html],{type:"application/vnd.ms-excel;charset=utf-8"}),a=document.createElement("a");
-a.href=URL.createObjectURL(b);a.download=`plasma_${new Date().toISOString().slice(0,10)}.xls`;
+let ts=new Date().toISOString().slice(0,19).replace("T","_").replace(/:/g,"-");
+a.href=URL.createObjectURL(b);a.download=`plasma_${ts}.xls`;
 document.body.appendChild(a);a.click();document.body.removeChild(a);
 }
-function clr(){if(confirm("Очистить все сохранённые записи?")){codes.clear();recs=[];localStorage.removeItem(KEY);render()}}
+function clr(){if(confirm("Очистить все сохранённые записи?")){resetTbl()}}
 </script>
 </body>
 </html>
